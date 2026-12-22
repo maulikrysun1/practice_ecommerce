@@ -1,0 +1,36 @@
+POST http://localhost:3000/api/product
+Content-Type: application/json
+
+{
+  "name": "Classic White Sneakers",
+  "description": "Premium white casual sneakers",
+  "category": "Footwear",
+  "price": 2499,
+  "oldPrice": 3299,
+  "rating": 4.8,
+  "image": "https://images.unsplash.com/photo-1542291026-7ee264c27ff?w=600",
+  "badge": "Bestseller",
+  "stock": 25
+}
+
+
+###
+
+PUT http://localhost:3000/api/product
+Content-Type: application/json
+
+{
+  "id": "6b2a44f2a39011c2b3cfd118",
+  "price": 1999,
+  "stock": 40
+}
+
+
+###
+
+DELETE http://localhost:3000/api/product
+Content-Type: application/json
+
+{
+  "id": "6b2a44f2a39011c2b3cfd118"
+}
