@@ -1,65 +1,96 @@
 
 import { NextResponse } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
-import { randomUUID } from "crypto";
+import { v2 as cloudinary } from "cloudinary";
 
 export const runtime = "nodejs";
+
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 
 export async function POST(request) {
     try {
         const formData = await request.formData();
         const file = formData.get("image");
 
+        // Validate image
         if (!file || typeof file === "string") {
             return NextResponse.json(
-                { message: "Please select an image." },
+                {
+                    success: false,
+                    message: "Please select an image."
+                },
                 { status: 400 }
             );
         }
 
-        const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+        // Validate image type
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
 
         if (!allowedTypes.includes(file.type)) {
             return NextResponse.json(
-                { message: "Only JPG, PNG and WebP are allowed." },
+                {
+                    success: false,
+                    message: "Only JPG, PNG and WebP are allowed."
+                },
                 { status: 400 }
             );
         }
 
+        // Validate image size
         if (file.size > 5 * 1024 * 1024) {
             return NextResponse.json(
-                { message: "Image size must be below 5 MB." },
+                {
+                    success: false,
+                    message: "Image size must be below 5 MB."
+                },
                 { status: 400 }
             );
         }
 
-        const extension = {
-            "image/jpeg": ".jpg",
-            "image/png": ".png",
-            "image/webp": ".webp",
-        }[file.type];
+        // Convert image to buffer
+        const buffer = Buffer.from(
+            await file.arrayBuffer()
+        );
 
-        const fileName = `${randomUUID()}${extension}`;
+        // Upload image to Cloudinary
+        const uploadResult = await new Promise((resolve, reject) => {
+            cloudinary.uploader.upload_stream(
+                {
+                    folder: "myshop/products",
+                    resource_type: "image",
+                },
+                (error, result) => {
+                    if (error) {
+                        reject(error);
+                    } else {
+                        resolve(result);
+                    }
+                }
+            ).end(buffer);
+        });
 
-        const directory = path.join(process.cwd(), "public", "uploads");
-
-        await mkdir(directory, { recursive: true });
-
-        const buffer = Buffer.from(await file.arrayBuffer());
-
-        await writeFile(path.join(directory, fileName), buffer);
-
+        // Return permanent image URL
         return NextResponse.json({
             success: true,
-            imageUrl: `/uploads/${fileName}`,
+            message: "Image uploaded successfully!",
+            imageUrl: uploadResult.secure_url,
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("Cloudinary Upload Error:", error);
 
         return NextResponse.json(
-            { message: "Image upload failed." },
+            {
+                success: false,
+                message: error.message || "Image upload failed."
+            },
             { status: 500 }
         );
     }
