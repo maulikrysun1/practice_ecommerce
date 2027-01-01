@@ -30,13 +30,13 @@ export default function AdminDashboard() {
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 
         <div className="rounded-2xl bg-white p-6 shadow-sm">
-          <p className="text-sm text-gray-500">Products</p>
+          <p className="text-sm text-gray-500">products</p>
           <h2 className="mt-3 text-3xl font-black text-gray-900">Manage</h2>
           <Link
             href="/admin/products"
             className="mt-5 inline-block text-sm font-bold text-orange-600"
           >
-            View Products →
+            View products →
           </Link>
         </div>
 
