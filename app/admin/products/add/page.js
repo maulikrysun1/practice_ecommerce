@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useRef, useState } from "react";
@@ -31,8 +32,14 @@ export default function AddProductPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("Please select a valid image file.");
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Only JPG, PNG and WebP images are allowed.");
       return;
     }
 
@@ -49,12 +56,35 @@ export default function AddProductPage() {
   const removeImage = () => {
     setImage(null);
     setPreview("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!form.name.trim() || !form.category.trim() ||
+        form.price === "" || form.stock === "") {
+      setError("Please fill all required fields.");
+      return;
+    }
+
+    if (
+      Number(form.price) < 0 ||
+      Number(form.oldPrice || 0) < 0 ||
+      Number(form.stock) < 0
+    ) {
+      setError("Price and stock cannot be negative.");
+      return;
+    }
+
+    if (Number(form.rating) < 0 || Number(form.rating) > 5) {
+      setError("Rating must be between 0 and 5.");
+      return;
+    }
 
     if (!image) {
       setError("Please upload a product image.");
@@ -64,27 +94,57 @@ export default function AddProductPage() {
     setLoading(true);
 
     try {
-      const data = new FormData();
+      // STEP 1: Upload image to Cloudinary
+      const imageData = new FormData();
+      imageData.append("image", image);
 
-      Object.entries(form).forEach(([key, value]) => {
-        data.append(key, value);
+      const uploadResponse = await fetch("/api/upload", {
+        method: "POST",
+        body: imageData,
       });
 
-      data.append("image", image);
+      const uploadResult = await uploadResponse.json();
 
+      if (!uploadResponse.ok || !uploadResult.success) {
+        throw new Error(
+          uploadResult.message || "Image upload failed."
+        );
+      }
+
+      // STEP 2: Prepare product data
+      const payload = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        category: form.category.trim(),
+        price: Number(form.price),
+        oldPrice: Number(form.oldPrice || 0),
+        stock: Number(form.stock),
+        rating: Number(form.rating || 0),
+        badge: form.badge.trim(),
+        image: uploadResult.imageUrl,
+      };
+
+      // STEP 3: Save product in MongoDB
       const response = await fetch("/api/product", {
         method: "POST",
-        body: data,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
       });
 
       const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(result.message || "Failed to add product.");
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Failed to add product."
+        );
       }
 
       router.push("/admin/products");
+
     } catch (err) {
+      console.error("Add Product Error:", err);
       setError(err.message || "Something went wrong.");
     } finally {
       setLoading(false);
@@ -273,7 +333,7 @@ export default function AddProductPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleImageChange}
                 className="hidden"
               />
@@ -290,6 +350,7 @@ export default function AddProductPage() {
                     <p className="text-sm font-medium text-gray-700">
                       {image?.name}
                     </p>
+
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
@@ -297,6 +358,7 @@ export default function AddProductPage() {
                     >
                       Change Image
                     </button>
+
                     <button
                       type="button"
                       onClick={removeImage}
@@ -317,7 +379,7 @@ export default function AddProductPage() {
                     Browse from computer
                   </span>
                   <span className="mt-1 text-xs text-gray-500">
-                    PNG, JPG, WEBP or GIF · Maximum 5MB
+                    PNG, JPG, WEBP · Maximum 5MB
                   </span>
                 </button>
               )}
@@ -334,7 +396,8 @@ export default function AddProductPage() {
               <button
                 type="button"
                 onClick={() => router.push("/admin/products")}
-                className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                disabled={loading}
+                className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
               >
                 Cancel
               </button>
